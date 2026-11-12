@@ -8,6 +8,7 @@ import (
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/clients/gitlab"
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/constants"
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/utils"
+	"k8s.io/klog/v2"
 )
 
 // providerTokenEnvVars maps a git provider to the environment variable holding its access token.
@@ -64,7 +65,8 @@ func NewClientsFromEnv() (Clients, error) {
 			utils.GetEnv(constants.CODEBERG_QE_ORG_ENV, constants.DefaultCodebergQEOrg),
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create forgejo/codeberg client: %w", err)
+			klog.Warningf("failed to authenticate with Forgejo/Codeberg, Forgejo client will be unavailable: %v", err)
+			fj = nil
 		}
 		clients[ForgejoProvider] = NewForgejoClient(fj)
 	}
