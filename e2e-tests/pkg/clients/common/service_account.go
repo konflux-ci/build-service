@@ -12,6 +12,17 @@ func (s *SuiteController) GetServiceAccount(saName, namespace string) (*corev1.S
 	return s.KubeInterface().CoreV1().ServiceAccounts(namespace).Get(context.Background(), saName, metav1.GetOptions{})
 }
 
+func (s *SuiteController) ServiceAccountExists(saName, namespace string) (bool, error) {
+	_, err := s.KubeInterface().CoreV1().ServiceAccounts(namespace).Get(context.Background(), saName, metav1.GetOptions{})
+	if err == nil {
+		return true, nil
+	}
+	if err.Error() == "not found" {
+		return false, nil
+	}
+	return false, err
+}
+
 // IsSecretLinkedToServiceAccount checks whether a secret is linked to a service account
 func (s *SuiteController) IsSecretLinkedToServiceAccount(namespace, serviceAccountName, secretName string) (bool, error) {
 	serviceAccount, err := s.GetServiceAccount(serviceAccountName, namespace)
