@@ -11,6 +11,12 @@
       "allowedVersions": "<2"
     },
     {
+      "matchPackageNames": [
+        "k8s.io/client-go"
+      ],
+      "allowedVersions": "<1.0.0"
+    },
+    {
       "description": "Automerge GitHub Actions updates",
       "matchManagers": [
         "github-actions"
