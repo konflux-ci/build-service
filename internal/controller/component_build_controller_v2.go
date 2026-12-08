@@ -57,13 +57,13 @@ const (
 	PipelineRunTypeLabelName = "pipelines.konflux-ci.dev/type"
 	PartOfLabelName          = "app.kubernetes.io/part-of"
 	PartOfKonfluxLabelValue  = "konflux"
+	VersionLabelName         = "build.konflux-ci.dev/version"
 
 	gitCommitShaAnnotationName    = "build.konflux-ci.dev/commit_sha"
 	gitRepoAtShaAnnotationName    = "build.konflux-ci.dev/repo"
 	gitPRAnnotationName           = "build.konflux-ci.dev/pull_request_number"
 	gitTargetBranchAnnotationName = "build.konflux-ci.dev/target_branch"
 	ContextAnnotationName         = "build.konflux-ci.dev/context"
-	VersionAnnotationName         = "build.konflux-ci.dev/version"
 
 	buildPipelineConfigMapResourceName = "build-pipeline-config"
 	buildPipelineConfigName            = "config.yaml"
