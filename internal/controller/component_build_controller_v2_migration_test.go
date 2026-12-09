@@ -170,6 +170,7 @@ func verifyMigratedPipelineRun(oldPR, newPR *tektonapi.PipelineRun, oldComponent
 	Expect(newPR.ObjectMeta.Labels[ComponentNameLabelName]).To(Equal(newComponentName))
 	Expect(newPR.ObjectMeta.Labels).ToNot(HaveKey(PipelineRunTypeLabelNameOldModel))
 	Expect(newPR.ObjectMeta.Labels[PipelineRunTypeLabelName]).To(Equal("build"))
+	Expect(newPR.ObjectMeta.Labels[VersionLabelName]).To(Equal(versionName))
 
 	Expect(newPR.ObjectMeta.Annotations).ToNot(HaveKey(gitRepoAtShaAnnotationNameOldModel))
 	Expect(newPR.ObjectMeta.Annotations[gitRepoAtShaAnnotationName]).To(Equal(oldPR.ObjectMeta.Annotations[gitRepoAtShaAnnotationNameOldModel]))
@@ -188,8 +189,6 @@ func verifyMigratedPipelineRun(oldPR, newPR *tektonapi.PipelineRun, oldComponent
 	} else {
 		Expect(newPR.ObjectMeta.Annotations).ToNot(HaveKey(ContextAnnotationName))
 	}
-
-	Expect(newPR.ObjectMeta.Annotations[VersionAnnotationName]).To(Equal(versionName))
 
 	// When the file itself was renamed to its new-model path, any on-cel-expression path-change filter
 	// referencing its own old filename must follow it to the new one. Computed once and reused below in
@@ -217,6 +216,7 @@ func verifyMigratedPipelineRun(oldPR, newPR *tektonapi.PipelineRun, oldComponent
 	expectedPR.ObjectMeta.Labels[ComponentNameLabelName] = newComponentName
 	delete(expectedPR.ObjectMeta.Labels, PipelineRunTypeLabelNameOldModel)
 	expectedPR.ObjectMeta.Labels[PipelineRunTypeLabelName] = "build"
+	expectedPR.ObjectMeta.Labels[VersionLabelName] = versionName
 	renameAnnotation(expectedPR.ObjectMeta.Annotations, gitRepoAtShaAnnotationNameOldModel, gitRepoAtShaAnnotationName)
 	renameAnnotation(expectedPR.ObjectMeta.Annotations, gitCommitShaAnnotationNameOldModel, gitCommitShaAnnotationName)
 	if isPullRequest {
@@ -226,7 +226,6 @@ func verifyMigratedPipelineRun(oldPR, newPR *tektonapi.PipelineRun, oldComponent
 	if expectedContext != "" {
 		expectedPR.ObjectMeta.Annotations[ContextAnnotationName] = expectedContext
 	}
-	expectedPR.ObjectMeta.Annotations[VersionAnnotationName] = versionName
 	if _, ok := expectedPR.ObjectMeta.Annotations[pacCelExpressionAnnotationName]; ok {
 		expectedPR.ObjectMeta.Annotations[pacCelExpressionAnnotationName] = expectedCelExpression
 	}

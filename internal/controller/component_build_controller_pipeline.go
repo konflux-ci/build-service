@@ -460,11 +460,11 @@ func generatePaCPipelineRunForComponent(
 		pacCelExpressionAnnotationName:                  pipelineCelExpression,
 		gitCommitShaAnnotationName:                      "{{revision}}",
 		gitRepoAtShaAnnotationName:                      gitClient.GetBrowseRepositoryAtShaLink(repoUrl, "{{revision}}"),
-		VersionAnnotationName:                           versionInfo.OriginalVersion,
 	}
 	labels := map[string]string{
 		ComponentNameLabelName:   component.Name,
 		PipelineRunTypeLabelName: "build",
+		VersionLabelName:         versionInfo.OriginalVersion,
 	}
 
 	imageRepo := getContainerImageRepositoryForComponent(component)
@@ -1100,11 +1100,11 @@ func transformPipelineRunForMigration(pr *tektonapi.PipelineRun, component *comp
 	}
 	renameAnnotation(pr.ObjectMeta.Annotations, gitTargetBranchAnnotationNameOldModel, gitTargetBranchAnnotationName)
 
-	// Context/version annotations have no old-model equivalent (old model has neither concept) - add them fresh.
+	// Context annotation and version label have no old-model equivalent (old model has neither concept) - add them fresh.
 	if versionInfo.Context != "" {
 		pr.ObjectMeta.Annotations[ContextAnnotationName] = versionInfo.Context
 	}
-	pr.ObjectMeta.Annotations[VersionAnnotationName] = versionInfo.OriginalVersion
+	pr.ObjectMeta.Labels[VersionLabelName] = versionInfo.OriginalVersion
 
 	// New model gates triggering on the version's "builds enabled" flag; old-model CEL expressions
 	// predate that flag, so append the extra condition rather than regenerating the whole expression.
