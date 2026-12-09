@@ -1,7 +1,7 @@
 # Build the manager binary
 # For more details and updates, refer to
 # https://catalog.redhat.com/en/software/containers/ubi10/go-toolset/677d3db01d4db033edfda594
-FROM registry.access.redhat.com/ubi10/go-toolset:1.26.10@sha256:e94c38ff4a099b755af60c73ac87198c613f369eb7f818d45c96fbc3f21047de AS builder
+FROM registry.access.redhat.com/ubi10/go-toolset:1.27.4-1796758112@sha256:b8590331e60e57bcacb9f191ea20634efdfac413ce7666041a80f6acd28e2d2e AS builder
 ARG TARGETOS
 ARG TARGETARCH
 ARG ENABLE_COVERAGE=false
