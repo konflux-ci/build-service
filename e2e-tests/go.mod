@@ -4,36 +4,36 @@ go 1.26.0
 
 require (
 	codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v2 v2.2.0
-	github.com/devfile/library/v2 v2.2.1-0.20230418160146-e75481b7eebd
-	github.com/gofri/go-github-ratelimit v1.0.3-0.20230428184158-a500e14de53f
-	github.com/google/go-containerregistry v0.21.6
+	github.com/devfile/library/v2 v2.4.0
+	github.com/gofri/go-github-ratelimit v1.1.1
+	github.com/google/go-containerregistry v0.22.1
 	github.com/google/go-github/v66 v66.0.0
 	github.com/konflux-ci/application-api v0.0.0-20260927062134-a189c1676a85
 	github.com/konflux-ci/build-service v0.0.0-20240611083846-2dee6cfe6fe4
 	github.com/konflux-ci/e2e-tests v0.0.0-20261008173851-02aa7d0c3700
 	github.com/konflux-ci/image-controller v0.0.0-20260623200458-d2ed99f6f8a6
 	github.com/konflux-ci/release-service v0.0.0-20260127184035-c36c56a3c440
-	github.com/onsi/ginkgo/v2 v2.28.3
-	github.com/onsi/gomega v1.40.0
-	github.com/tektoncd/pipeline v1.9.3
-	github.com/xanzy/go-gitlab v0.114.0
-	golang.org/x/oauth2 v0.36.0
-	k8s.io/api v0.35.2
-	k8s.io/apimachinery v0.35.2
+	github.com/onsi/ginkgo/v2 v2.36.0
+	github.com/onsi/gomega v1.45.0
+	github.com/tektoncd/pipeline v1.19.0
+	github.com/xanzy/go-gitlab v0.115.0
+	golang.org/x/oauth2 v0.38.0
+	k8s.io/api v0.37.4
+	k8s.io/apimachinery v0.37.4
 	k8s.io/client-go v11.0.0+incompatible
 	k8s.io/klog/v2 v2.140.0
 	knative.dev/pkg v0.0.0-20250424013628-d5e74d29daa3
-	sigs.k8s.io/controller-runtime v0.22.4
+	sigs.k8s.io/controller-runtime v0.25.3
 )
 
 replace (
-	k8s.io/api => k8s.io/api v0.34.2
-	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.34.2
-	k8s.io/apimachinery => k8s.io/apimachinery v0.34.2
-	k8s.io/apiserver => k8s.io/apiserver v0.34.2
-	k8s.io/client-go => k8s.io/client-go v0.34.2
-	k8s.io/component-base => k8s.io/component-base v0.34.2
-	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.20.2
+	k8s.io/api => k8s.io/api v0.37.4
+	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.37.4
+	k8s.io/apimachinery => k8s.io/apimachinery v0.37.4
+	k8s.io/apiserver => k8s.io/apiserver v0.37.4
+	k8s.io/client-go => k8s.io/client-go v0.37.4
+	k8s.io/component-base => k8s.io/component-base v0.37.4
+	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.25.3
 )
 
 require (
