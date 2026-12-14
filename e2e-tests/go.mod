@@ -1,6 +1,6 @@
 module github.com/konflux-ci/build-service/e2e-tests
 
-go 1.26.0
+go 1.27.4
 
 require (
 	codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v2 v2.2.0

@@ -226,8 +226,9 @@ COURTNEY ?= $(LOCALBIN)/courtney
 KUSTOMIZE_VERSION ?= v5.4.3
 CONTROLLER_TOOLS_VERSION ?= v0.17.2
 ENVTEST_VERSION ?= release-0.19
-GOLANGCI_LINT_VERSION ?= v2.12.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 COURTNEY_VERSION ?= v0.5.1
+COURTNEY_XTOOLS_VERSION ?= v0.52.0
 
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
@@ -249,10 +250,27 @@ golangci-lint: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary.
 $(GOLANGCI_LINT): $(LOCALBIN)
 	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
 
+# courtney cannot use go-install-tool: 'go install pkg@version' resolves dependencies
+# strictly from that package's own go.mod, so courtney's outdated golang.org/x/tools
+# cannot be overridden there. Instead build it inside a throwaway module where
+# x/tools is upgraded to $(COURTNEY_XTOOLS_VERSION). Caching and the versioned
+# symlink follow the same convention as go-install-tool.
 .PHONY: courtney
-courtney: $(COURTNEY) ## Download courtney locally if necessary.
+courtney: $(COURTNEY) ## Build courtney locally if necessary.
 $(COURTNEY): $(LOCALBIN)
-	$(call go-install-tool,$(COURTNEY),github.com/dave/courtney,$(COURTNEY_VERSION))
+	@[ -f "$(COURTNEY)-$(COURTNEY_VERSION)" ] || { \
+	set -e ;\
+	echo "Building github.com/dave/courtney@$(COURTNEY_VERSION) with golang.org/x/tools@$(COURTNEY_XTOOLS_VERSION)" ;\
+	rm -f $(COURTNEY) || true ;\
+	builddir=$$(mktemp -d) ;\
+	trap 'rm -rf "$$builddir"' EXIT ;\
+	cd "$$builddir" ;\
+	go mod init courtney-build >/dev/null ;\
+	go get github.com/dave/courtney@$(COURTNEY_VERSION) ;\
+	go get golang.org/x/tools@$(COURTNEY_XTOOLS_VERSION) ;\
+	go build -o $(COURTNEY)-$(COURTNEY_VERSION) github.com/dave/courtney ;\
+	} ;\
+	ln -sf $(COURTNEY)-$(COURTNEY_VERSION) $(COURTNEY)
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
