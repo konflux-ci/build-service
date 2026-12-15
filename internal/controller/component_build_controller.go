@@ -391,7 +391,7 @@ func (r *ComponentBuildReconcilerOldModel) Reconcile(ctx context.Context, req ct
 			}
 		} else {
 			if reconcileRequired {
-				return ctrl.Result{Requeue: true}, nil
+				return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 			}
 			bometrics.PushPipelineRebuildTriggerTimeMetric.Observe(time.Since(bometrics.ComponentTimesForMetrics[componentIdForMetrics].StartTimestamp).Seconds())
 		}

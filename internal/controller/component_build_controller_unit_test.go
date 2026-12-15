@@ -106,6 +106,9 @@ func TestGeneratePaCPipelineRunForComponent(t *testing.T) {
 	if pipelineRun.Labels[PipelineRunTypeLabelName] != "build" {
 		t.Errorf("generatePaCPipelineRunForComponent(): wrong %s label value", PipelineRunTypeLabelName)
 	}
+	if pipelineRun.Labels[VersionLabelName] != versionInfo.OriginalVersion {
+		t.Errorf("generatePaCPipelineRunForComponent(): wrong %s label value", VersionLabelName)
+	}
 
 	onCel := fmt.Sprintf(`event == "pull_request" && target_branch == "custom-branch" && %s == "true" && ( "./base_context/***".pathChanged() || ".tekton/my-component-version1-pull-request.yaml".pathChanged() )`, BuildsEnabledParamName)
 
@@ -129,9 +132,6 @@ func TestGeneratePaCPipelineRunForComponent(t *testing.T) {
 	}
 	if pipelineRun.Annotations[gitPRAnnotationName] != "{{pull_request_number}}" {
 		t.Errorf("generatePaCPipelineRunForComponent(): wrong %s annotation value", gitPRAnnotationName)
-	}
-	if pipelineRun.Annotations[VersionAnnotationName] != versionInfo.OriginalVersion {
-		t.Errorf("generatePaCPipelineRunForComponent(): wrong %s annotation value", VersionAnnotationName)
 	}
 
 	if len(pipelineRun.Spec.Params) != 8 {

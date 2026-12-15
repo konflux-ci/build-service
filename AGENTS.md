@@ -85,3 +85,48 @@ To verify single file, run:
 ```sh
 ./bin/golangci-lint run path/to/file.go
 ```
+
+## Review Guidelines
+
+### Dependency update PRs
+
+- Changes that only touch `e2e-tests/` cannot be validated by agents since e2e tests require a running Konflux cluster. When reviewing such PRs, flag unverifiable changes for human review, especially for major version bumps.
+- The `e2e-tests/` directory is a separate Go module with its own `go.mod` and independent dependency tree from the main module.
+- Major version bumps of git provider client libraries (`go-github`, `go-gitlab`, `forgejo-sdk`) are high risk — these libraries form the core API surface of the e2e tests and frequently introduce breaking changes across major versions.
+- When a dependency update PR only changes import paths without adapting API calls, verify that the API surface actually remained stable across the version range. A large version jump with only import path changes is a red flag for missing migration work.
+## Testing guidelines
+
+- Focus tests on business logic and meaningful behavior, not on
+  framework error handling or K8s client plumbing.
+- Do not write tests that only verify K8s client error propagation
+  using fake interceptors (`WithInterceptorFuncs`). These test mock
+  machinery rather than production behavior and are hard to maintain.
+- Do not write tests solely for trivial `if err != nil { return err }`
+  pass-throughs, `log.Error()` calls, or defensive panic guards on
+  infallible stdlib functions (e.g. `crypto/rand.Read`).
+- Coverage improvements should come from testing real code paths,
+  conditional logic, and edge cases in the operator's domain logic.
+- When adding tests, follow existing conventions: standard Go `testing`
+  package for unit tests (`*_unit_test.go`), Ginkgo/Gomega BDD style
+  for integration tests (envtest).
+- Prefer extending existing test files over creating new standalone
+  test files for error path coverage.
+
+## Coverage
+
+The project uses [courtney](https://github.com/dave/courtney) to
+filter boilerplate lines out of coverage profiles. When addressing
+coverage gaps, prefer courtney-based exclusion over modifying
+production code or writing low-value tests.
+
+- Run coverage with courtney filtering: `make test-coverage-courtney`.
+- Exclude individual lines from coverage with a `// notest` comment.
+  Use this for unreachable panic guards, simple error pass-throughs,
+  and log-only error handlers that have no meaningful behavior to test.
+- Do not modify production code solely to make it testable for coverage.
+  Never introduce function variable indirections, test-only seams, or
+  mutable package-level variables just to reach unreachable branches.
+- Courtney automatically excludes certain boilerplate patterns. Check
+  the courtney documentation and the generated `cover-courtney.out`
+  profile to see what is already excluded before adding `// notest`
+  comments.

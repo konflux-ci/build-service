@@ -215,10 +215,10 @@ func (s *SuiteController) UpdateImageName(imageRepoCRName, namespace, updatedIma
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	imageRepository.Spec.Image.Name = updatedImageName
 
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -236,10 +236,9 @@ func (s *SuiteController) UpdateVisibility(imageRepoCRName, namespace, updatedVi
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	imageRepository.Spec.Image.Visibility = v1alpha1.ImageVisibility(updatedVisibility)
-
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -257,14 +256,14 @@ func (s *SuiteController) RegenerateToken(imageRepoCRName, namespace string) err
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	regenerateToken := true
 	credentials := &v1alpha1.ImageCredentials{
 		RegenerateToken: &regenerateToken,
 	}
 	imageRepository.Spec.Credentials = credentials
 
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -282,14 +281,14 @@ func (s *SuiteController) RegenerateNamespacePullToken(imageRepoCRName, namespac
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	regenerateToken := true
 	credentials := &v1alpha1.ImageCredentials{
 		RegenerateNamespacePullToken: &regenerateToken,
 	}
 	imageRepository.Spec.Credentials = credentials
 
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -307,14 +306,14 @@ func (s *SuiteController) SetVerifyLinking(imageRepoName, namespace string) erro
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	verifyLinking := true
 	credentials := &v1alpha1.ImageCredentials{
 		VerifyLinking: &verifyLinking,
 	}
 	imageRepository.Spec.Credentials = credentials
 
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -355,7 +354,7 @@ func (s *SuiteController) AddAnnotationsToIR(imageRepoCRName, namespace string, 
 	if err != nil {
 		return err
 	}
-
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	if imageRepository.Annotations == nil {
 		imageRepository.Annotations = map[string]string{}
 	}
@@ -363,7 +362,7 @@ func (s *SuiteController) AddAnnotationsToIR(imageRepoCRName, namespace string, 
 		imageRepository.Annotations[key] = value
 	}
 
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}
@@ -401,6 +400,7 @@ func (s *SuiteController) AddNotificationToIR(imageRepoCRName, namespace, title,
 	if err != nil {
 		return err
 	}
+	patch := client.MergeFrom(imageRepository.DeepCopy())
 	newNotification := v1alpha1.Notifications{
 		Title:  title,
 		Event:  "repo_push",
@@ -410,7 +410,7 @@ func (s *SuiteController) AddNotificationToIR(imageRepoCRName, namespace, title,
 		},
 	}
 	imageRepository.Spec.Notifications = append(imageRepository.Spec.Notifications, newNotification)
-	err = s.KubeRest().Update(context.Background(), &imageRepository)
+	err = s.KubeRest().Patch(context.Background(), &imageRepository, patch)
 	if err != nil {
 		return err
 	}

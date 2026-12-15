@@ -98,7 +98,7 @@ spec:
           - name: url
             value: https://github.com/konflux-ci/konflux-ci
           - name: revision
-            value: 87e668f73073c538857c61ab21b54292b29fa521
+            value: 3e70704dda14a57407ed6e5a53f9c8bd6634b30e
           - name: pathInRepo
             value: .tekton/tasks/deploy-konflux/task.yaml
       params:
