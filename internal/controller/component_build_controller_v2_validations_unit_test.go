@@ -1116,12 +1116,12 @@ func TestValidatePipelines(t *testing.T) {
 			wantPipelineCount: 4,
 			wantPipelines: map[string]*VersionPipelineDefinition{
 				"v1": {
-					Pull: &PipelineDef{PipelineRefName: "custom-pull"}, // from version
-					Push: nil,                                          // default PullAndPush ignored when version has Pull/Push
+					Pull: &PipelineDef{PipelineRefName: "custom-pull"},         // from version
+					Push: &PipelineDef{PipelineRefName: "default-pullandpush"}, // version has no Push, falls back to default PullAndPush
 				},
 				"v2": {
-					Pull: nil,                                          // default PullAndPush ignored when version has Pull/Push
-					Push: &PipelineDef{PipelineRefName: "custom-push"}, // from version
+					Pull: &PipelineDef{PipelineRefName: "default-pullandpush"}, // version has no Pull, falls back to default PullAndPush
+					Push: &PipelineDef{PipelineRefName: "custom-push"},         // from version
 				},
 				"v3": {
 					Pull: &PipelineDef{PipelineRefName: "custom-pullandpush"}, // from version PullAndPush
@@ -1130,6 +1130,61 @@ func TestValidatePipelines(t *testing.T) {
 				"v4": {
 					Pull: &PipelineDef{PipelineRefName: "default-pullandpush"}, // from default PullAndPush
 					Push: &PipelineDef{PipelineRefName: "default-pullandpush"}, // from default PullAndPush (same as Pull)
+				},
+			},
+		},
+		{
+			name: "should handle default Pull and Push (separate) with version-specific Pull, Push, and PullAndPush",
+			component: &compv1alpha1.Component{
+				Spec: compv1alpha1.ComponentSpec{
+					DefaultBuildPipeline: &compv1alpha1.ComponentBuildPipeline{
+						Pull: &compv1alpha1.PipelineDefinition{PipelineRefName: "default-pull"},
+						Push: &compv1alpha1.PipelineDefinition{PipelineRefName: "default-push"},
+					},
+					Source: compv1alpha1.ComponentSource{
+						Versions: []compv1alpha1.ComponentVersion{
+							{
+								Name:     "v1",
+								Revision: "main",
+								BuildPipeline: &compv1alpha1.ComponentBuildPipeline{
+									Pull: &compv1alpha1.PipelineDefinition{PipelineRefName: "custom-pull"},
+								},
+							},
+							{
+								Name:     "v2",
+								Revision: "develop",
+								BuildPipeline: &compv1alpha1.ComponentBuildPipeline{
+									Push: &compv1alpha1.PipelineDefinition{PipelineRefName: "custom-push"},
+								},
+							},
+							{
+								Name:     "v3",
+								Revision: "release",
+								BuildPipeline: &compv1alpha1.ComponentBuildPipeline{
+									PullAndPush: &compv1alpha1.PipelineDefinition{PipelineRefName: "custom-pullandpush"},
+								},
+							},
+							{Name: "v4", Revision: "staging"},
+						}}},
+			},
+			wantErrors:        0,
+			wantPipelineCount: 4,
+			wantPipelines: map[string]*VersionPipelineDefinition{
+				"v1": {
+					Pull: &PipelineDef{PipelineRefName: "custom-pull"},  // from version
+					Push: &PipelineDef{PipelineRefName: "default-push"}, // version has no Push, falls back to default Push
+				},
+				"v2": {
+					Pull: &PipelineDef{PipelineRefName: "default-pull"}, // version has no Pull, falls back to default Pull
+					Push: &PipelineDef{PipelineRefName: "custom-push"},  // from version
+				},
+				"v3": {
+					Pull: &PipelineDef{PipelineRefName: "custom-pullandpush"}, // from version PullAndPush
+					Push: &PipelineDef{PipelineRefName: "custom-pullandpush"}, // from version PullAndPush (same as Pull)
+				},
+				"v4": {
+					Pull: &PipelineDef{PipelineRefName: "default-pull"}, // from default Pull
+					Push: &PipelineDef{PipelineRefName: "default-push"}, // from default Push
 				},
 			},
 		},
