@@ -320,23 +320,29 @@ func validatePipelines(component *compv1alpha1.Component) ([]string, map[string]
 
 		// Extract separate Pull and Push if not already set by PullAndPush
 		if versionPipelineDef.Pull == nil {
-			// Try version-specific Pull first, then default Pull
+			// Try version-specific Pull first, then default Pull, then default PullAndPush
 			if hasVersionPipeline && hasPipelineDefConfig(versionPipeline.Pull) {
 				versionPipelineDef.Pull = extractPipelineDef(versionPipeline.Pull)
 				hasPipeline = true
 			} else if hasDefaultPipeline && hasPipelineDefConfig(defaultPipeline.Pull) {
 				versionPipelineDef.Pull = extractPipelineDef(defaultPipeline.Pull)
 				hasPipeline = true
+			} else if hasDefaultPipeline && hasPipelineDefConfig(defaultPipeline.PullAndPush) {
+				versionPipelineDef.Pull = extractPipelineDef(defaultPipeline.PullAndPush)
+				hasPipeline = true
 			}
 		}
 
 		if versionPipelineDef.Push == nil {
-			// Try version-specific Push first, then default Push
+			// Try version-specific Push first, then default Push, then default PullAndPush
 			if hasVersionPipeline && hasPipelineDefConfig(versionPipeline.Push) {
 				versionPipelineDef.Push = extractPipelineDef(versionPipeline.Push)
 				hasPipeline = true
 			} else if hasDefaultPipeline && hasPipelineDefConfig(defaultPipeline.Push) {
 				versionPipelineDef.Push = extractPipelineDef(defaultPipeline.Push)
+				hasPipeline = true
+			} else if hasDefaultPipeline && hasPipelineDefConfig(defaultPipeline.PullAndPush) {
+				versionPipelineDef.Push = extractPipelineDef(defaultPipeline.PullAndPush)
 				hasPipeline = true
 			}
 		}
