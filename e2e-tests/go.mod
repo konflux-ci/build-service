@@ -8,7 +8,7 @@ require (
 	github.com/gofri/go-github-ratelimit/v2 v2.0.2
 	github.com/google/go-containerregistry v0.21.6
 	github.com/google/go-github/v66 v66.0.0
-	github.com/konflux-ci/application-api v0.0.0-20260927062134-a189c1676a85
+	github.com/konflux-ci/application-api v0.0.0-20261203143105-e55fcb8b5b78
 	github.com/konflux-ci/build-service v0.0.0-20240611083846-2dee6cfe6fe4
 	github.com/konflux-ci/e2e-tests v0.0.0-20261217093020-abda3ba96d61
 	github.com/konflux-ci/image-controller v0.0.0-20260623200458-d2ed99f6f8a6
