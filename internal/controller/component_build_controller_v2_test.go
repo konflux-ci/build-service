@@ -2787,8 +2787,8 @@ spec:
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "githost.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "githost.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			defer deleteSecret(scmSecretKey)
@@ -3259,8 +3259,8 @@ spec:
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "github.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "github.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			createDefaultBuildPipelineConfigMap(defaultPipelineConfigMapKey)
@@ -3467,8 +3467,8 @@ spec:
 						"password": "test-token",
 					}
 					labels := map[string]string{
-						"appstudio.redhat.com/credentials": "scm",
-						"appstudio.redhat.com/scm.host":    data.scmHost,
+						"build.konflux-ci.dev/credentials": "scm",
+						"build.konflux-ci.dev/scm.host":    data.scmHost,
 					}
 					createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 				})
@@ -3909,8 +3909,8 @@ spec:
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "gitlab.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "gitlab.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			defer deleteSecret(scmSecretKey)
@@ -3962,8 +3962,8 @@ spec:
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "gitlab.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "gitlab.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			defer deleteSecret(scmSecretKey)
@@ -4022,8 +4022,8 @@ spec:
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "gitlab.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "gitlab.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			defer deleteSecret(scmSecretKey)
@@ -4464,17 +4464,27 @@ spec:
 			purgePrUrl := UndoPacMergeRequestURL
 			gitURL := "https://gitlab.com/test-org/test-repo"
 
-			// Create SCM secret for GitLab token authentication
+			// Create SCM secret for GitLab token authentication using the new label names
 			scmSecretKey := types.NamespacedName{Name: "gitlab-token-secret", Namespace: namespace}
 			scmSecretData := map[string]string{
 				"password": "test-token",
 			}
 			labels := map[string]string{
-				"appstudio.redhat.com/credentials": "scm",
-				"appstudio.redhat.com/scm.host":    "gitlab.com",
+				"build.konflux-ci.dev/credentials": "scm",
+				"build.konflux-ci.dev/scm.host":    "gitlab.com",
 			}
 			createSCMSecret(scmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, labels)
 			defer deleteSecret(scmSecretKey)
+
+			// Also create a secret with the old label names for the same host, to verify
+			// new and old labeled secrets can coexist and the new-labeled one still wins
+			oldLabelScmSecretKey := types.NamespacedName{Name: "gitlab-token-secret-old-labels", Namespace: namespace}
+			oldLabels := map[string]string{
+				"appstudio.redhat.com/credentials": "scm",
+				"appstudio.redhat.com/scm.host":    "gitlab.com",
+			}
+			createSCMSecret(oldLabelScmSecretKey, scmSecretData, corev1.SecretTypeBasicAuth, nil, oldLabels)
+			defer deleteSecret(oldLabelScmSecretKey)
 
 			// Track webhook setup calls
 			webhookSetupCount := 0
