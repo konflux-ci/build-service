@@ -122,9 +122,22 @@ func (r *ComponentBuildReconciler) GetPacSecrets(ctx context.Context, component 
 		}
 	}
 
-	pacSecret, err := r.lookupPaCSecret(ctx, component, gitProvider)
-	if err != nil {
-		return "", nil, err
+	var pacSecret *corev1.Secret
+	if explicitSecretName := component.Spec.Source.ScmSecret; explicitSecretName != "" {
+		pacSecret = &corev1.Secret{}
+		secretKey := types.NamespacedName{Namespace: component.Namespace, Name: explicitSecretName}
+		if err := r.Client.Get(ctx, secretKey, pacSecret); err != nil {
+			if errors.IsNotFound(err) {
+				return "", nil, boerrors.NewBuildOpError(boerrors.EScmSecretNotFound,
+					fmt.Errorf("explicitly set scm secret %s does not exist in %s namespace", explicitSecretName, component.Namespace))
+			}
+			return "", nil, err
+		}
+	} else {
+		pacSecret, err = r.lookupPaCSecret(ctx, component, gitProvider)
+		if err != nil {
+			return "", nil, err
+		}
 	}
 
 	if err := validatePaCConfiguration(gitProvider, *pacSecret); err != nil {

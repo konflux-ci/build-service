@@ -92,6 +92,8 @@ const (
 	EPaCDuplicateRepository BOErrorId = 53
 	// Git repository url isn't allowed
 	EPaCNotAllowedRepositoryUrl BOErrorId = 54
+	// Secret explicitly requested via Component spec.source.scmSecret does not exist in the Component's namespace.
+	EScmSecretNotFound BOErrorId = 55
 
 	// Happens when Component source repository is hosted on unsupported / unknown git provider.
 	// For example: https://my-gitlab.com
@@ -208,6 +210,7 @@ var boErrorMessages = map[BOErrorId]string{
 	EPaCRouteDoesNotExist:       "Pipelines as Code public route does not exist",
 	EPaCDuplicateRepository:     "Git repository is already handled by Pipelines as Code",
 	EPaCNotAllowedRepositoryUrl: "Git repository is restricted from being onboarded. It must be added to the allow list.",
+	EScmSecretNotFound:          "Explicitly set scm secret does not exist",
 
 	EUnknownGitProvider:      "unknown git provider of the source repository",
 	EHttpUsedForRepository:   "http used for git repository, use secure connection",

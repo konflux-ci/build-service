@@ -38,6 +38,14 @@ import (
 	l "github.com/konflux-ci/build-service/pkg/logs"
 )
 
+// globalPaCSecretKey identifies the global Pipelines as Code GitHub Application secret.
+var globalPaCSecretKey = types.NamespacedName{Namespace: common.BuildServiceNamespaceName, Name: common.PipelinesAsCodeGitHubAppSecretName}
+
+// isGitHubAppSecret returns true if secret is the global Pipelines as Code GitHub Application secret.
+func isGitHubAppSecret(secret *corev1.Secret) bool {
+	return secret.Namespace == globalPaCSecretKey.Namespace && secret.Name == globalPaCSecretKey.Name
+}
+
 // ensureIncomingSecret is ensuring that incoming secret for PaC trigger exists
 // if secret doesn't exists it will create it and also add repository as owner
 // Returns:
@@ -216,7 +224,6 @@ func (r *ComponentBuildReconcilerOldModel) lookupPaCSecret(ctx context.Context, 
 
 func (r *ComponentBuildReconciler) lookupGHAppSecret(ctx context.Context) (*corev1.Secret, error) {
 	pacSecret := &corev1.Secret{}
-	globalPaCSecretKey := types.NamespacedName{Namespace: common.BuildServiceNamespaceName, Name: common.PipelinesAsCodeGitHubAppSecretName}
 	if err := r.Client.Get(ctx, globalPaCSecretKey, pacSecret); err != nil {
 		if !errors.IsNotFound(err) {
 			r.EventRecorder.Eventf(pacSecret, nil, "Warning", "ErrorReadingPaCSecret", "ReadPaCSecret", err.Error())
@@ -233,7 +240,6 @@ func (r *ComponentBuildReconciler) lookupGHAppSecret(ctx context.Context) (*core
 // TODO remove after only new model is used and old model is gone
 func (r *ComponentBuildReconcilerOldModel) lookupGHAppSecret(ctx context.Context) (*corev1.Secret, error) {
 	pacSecret := &corev1.Secret{}
-	globalPaCSecretKey := types.NamespacedName{Namespace: common.BuildServiceNamespaceName, Name: common.PipelinesAsCodeGitHubAppSecretName}
 	if err := r.Client.Get(ctx, globalPaCSecretKey, pacSecret); err != nil {
 		if !errors.IsNotFound(err) {
 			r.EventRecorder.Eventf(pacSecret, nil, "Warning", "ErrorReadingPaCSecret", "ReadPaCSecret", err.Error())
