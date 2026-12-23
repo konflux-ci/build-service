@@ -65,6 +65,10 @@ const (
 	gitTargetBranchAnnotationName = "build.konflux-ci.dev/target_branch"
 	ContextAnnotationName         = "build.konflux-ci.dev/context"
 
+	// explicitScmSecretAnnotationName marks that status.ScmSecret currently holds the value
+	// explicitly requested via spec.source.scmSecret, rather than one found by automatic lookup.
+	explicitScmSecretAnnotationName = "build.konflux-ci.dev/explicit-scm-secret"
+
 	buildPipelineConfigMapResourceName = "build-pipeline-config"
 	buildPipelineConfigName            = "config.yaml"
 
@@ -290,6 +294,17 @@ func (r *ComponentBuildReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		createOrUpdateRepository = true
 		log.Info("Skip builds settings changed, need to update PAC Repository", l.Action, l.ActionUpdate, "PacRepository", component.Status.PacRepository)
 	}
+	if explicitScmSecret := component.Spec.Source.ScmSecret; explicitScmSecret != "" {
+		if explicitScmSecret != component.Status.ScmSecret {
+			// Explicit scm secret was just set or changed, need to re-resolve and update PAC Repository
+			createOrUpdateRepository = true
+			log.Info("Explicit scm secret changed, need to update PAC Repository", l.Action, l.ActionUpdate, "PacRepository", component.Status.PacRepository, "SpecScmSecret", explicitScmSecret, "StatusScmSecret", component.Status.ScmSecret)
+		}
+	} else if _, wasExplicit := component.Annotations[explicitScmSecretAnnotationName]; wasExplicit {
+		// Explicit scm secret was just cleared, need to fall back to automatic secret lookup and update PAC Repository
+		createOrUpdateRepository = true
+		log.Info("Explicit scm secret cleared, need to update PAC Repository", l.Action, l.ActionUpdate, "PacRepository", component.Status.PacRepository)
+	}
 
 	// TODO remove after only new model is used and old model is gone
 	// Read migration annotations
@@ -400,7 +415,7 @@ func (r *ComponentBuildReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		}
 
 		// Update component status with PaC repository information
-		if err := r.setStatusPacRepository(ctx, &component, pacRepositoryName, &component.Spec.RepositorySettings); err != nil {
+		if err := r.setStatusPacRepository(ctx, &component, pacRepositoryName, &component.Spec.RepositorySettings, pacSecret); err != nil {
 			return ctrl.Result{}, err
 		}
 	}
@@ -1384,25 +1399,59 @@ func (r *ComponentBuildReconciler) setStatusMessage(ctx context.Context, compone
 	return nil
 }
 
-// setStatusPacRepository updates the PaC repository name and settings in component status.
-// Returns an error if the status update fails.
-func (r *ComponentBuildReconciler) setStatusPacRepository(ctx context.Context, component *compv1alpha1.Component, repositoryName string, repositorySettings *compv1alpha1.RepositorySettings) error {
+// ensureExplicitScmSecretAnnotation sets or removes explicitScmSecretAnnotationName depending on
+// whether spec.source.scmSecret is currently explicitly set, so a later clearing of the field can be
+// told apart from a Component that has always relied on automatic secret lookup.
+// Returns an error if the update fails.
+func (r *ComponentBuildReconciler) ensureExplicitScmSecretAnnotation(ctx context.Context, component *compv1alpha1.Component) error {
 	log := ctrllog.FromContext(ctx)
 
-	if component.Status.PacRepository == repositoryName && reflect.DeepEqual(component.Status.RepositorySettings, *repositorySettings) {
+	_, annotationSet := component.Annotations[explicitScmSecretAnnotationName]
+	explicit := component.Spec.Source.ScmSecret != ""
+	if annotationSet == explicit {
 		return nil
 	}
 
-	component.Status.PacRepository = repositoryName
-	component.Status.RepositorySettings = *repositorySettings
+	if explicit {
+		if component.Annotations == nil {
+			component.Annotations = map[string]string{}
+		}
+		component.Annotations[explicitScmSecretAnnotationName] = "true"
+	} else {
+		delete(component.Annotations, explicitScmSecretAnnotationName)
+	}
 
-	if err := r.Client.Status().Update(ctx, component); err != nil {
-		log.Error(err, "failed to update component status PaC repository", l.Action, l.ActionUpdate, l.Audit, "true")
+	if err := r.Client.Update(ctx, component); err != nil {
+		log.Error(err, "failed to update component explicit scm secret annotation", l.Action, l.ActionUpdate, l.Audit, "true")
 		return err
 	}
-	// Wait for cache to have the latest ResourceVersion to prevent race with newly triggered reconciles
-	r.WaitForCacheUpdateRes(ctx, types.NamespacedName{Namespace: component.Namespace, Name: component.Name}, component)
 	return nil
+}
+
+// setStatusPacRepository updates the PaC repository name, settings and resolved scm secret in component status.
+// Returns an error if the status update fails.
+func (r *ComponentBuildReconciler) setStatusPacRepository(ctx context.Context, component *compv1alpha1.Component, repositoryName string, repositorySettings *compv1alpha1.RepositorySettings, pacSecret *corev1.Secret) error {
+	log := ctrllog.FromContext(ctx)
+
+	scmSecretName := ""
+	if !isGitHubAppSecret(pacSecret) {
+		scmSecretName = pacSecret.Name
+	}
+
+	if component.Status.PacRepository != repositoryName || !reflect.DeepEqual(component.Status.RepositorySettings, *repositorySettings) || component.Status.ScmSecret != scmSecretName {
+		component.Status.PacRepository = repositoryName
+		component.Status.RepositorySettings = *repositorySettings
+		component.Status.ScmSecret = scmSecretName
+
+		if err := r.Client.Status().Update(ctx, component); err != nil {
+			log.Error(err, "failed to update component status PaC repository", l.Action, l.ActionUpdate, l.Audit, "true")
+			return err
+		}
+		// Wait for cache to have the latest ResourceVersion to prevent race with newly triggered reconciles
+		r.WaitForCacheUpdateRes(ctx, types.NamespacedName{Namespace: component.Namespace, Name: component.Name}, component)
+	}
+
+	return r.ensureExplicitScmSecretAnnotation(ctx, component)
 }
 
 // removeCreateConfigurationActions removes specified versions from component's CreateConfiguration actions.
