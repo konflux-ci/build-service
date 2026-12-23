@@ -94,10 +94,32 @@ func (k *GitCredentialProvider) LookupSecret(ctx context.Context, component *git
 		credentials.ScmCredentialsSecretLabel: "scm",
 		credentials.ScmSecretHostnameLabel:    component.RepositoryHost(),
 	})
-
 	if err := k.client.List(ctx, secretList, client.InNamespace(component.NamespaceName()), opts); err != nil {
 		return nil, fmt.Errorf("failed to list Pipelines as Code secrets in %s namespace: %w", component.NamespaceName(), err)
 	}
+
+	// TODO remove once nothing uses the old appstudio.redhat.com-prefixed label names anymore
+	oldNameSecretList := &corev1.SecretList{}
+	oldNameOpts := client.ListOption(&client.MatchingLabels{
+		credentials.ScmCredentialsSecretLabelOldName: "scm",
+		credentials.ScmSecretHostnameLabelOldName:    component.RepositoryHost(),
+	})
+	if err := k.client.List(ctx, oldNameSecretList, client.InNamespace(component.NamespaceName()), oldNameOpts); err != nil {
+		return nil, fmt.Errorf("failed to list Pipelines as Code secrets in %s namespace: %w", component.NamespaceName(), err)
+	}
+
+	// secretList.Items is already unique; append secrets from oldNameSecretList that aren't already in it
+	// TODO remove old name merging once nothing uses the old appstudio.redhat.com-prefixed label names anymore
+	seenNames := make(map[string]bool, len(secretList.Items))
+	for _, secret := range secretList.Items {
+		seenNames[secret.Name] = true
+	}
+	for _, secret := range oldNameSecretList.Items {
+		if !seenNames[secret.Name] {
+			secretList.Items = append(secretList.Items, secret)
+		}
+	}
+
 	log.Info("found secrets", "count", len(secretList.Items))
 	secretsWithCredentialsCandidates := slices.DeleteFunc(slices.Clone(secretList.Items), func(secret corev1.Secret) bool {
 		return secret.Type != secretType || len(secret.Data) == 0
@@ -126,6 +148,10 @@ func bestMatchingSecret(ctx context.Context, componentRepository string, secrets
 
 	for index, secret := range secrets {
 		repositoryAnnotation, exists := secret.Annotations[credentials.ScmSecretRepositoryAnnotation]
+		if !exists {
+			// TODO remove once nothing uses the old appstudio.redhat.com-prefixed annotation name anymore
+			repositoryAnnotation, exists = secret.Annotations[credentials.ScmSecretRepositoryAnnotationOldName]
+		}
 		log.Info("found secret", "repositoryAnnotation", repositoryAnnotation, "exists", exists, "secret", secret.Name)
 		if !exists || repositoryAnnotation == "" {
 			hostOnlySecrets = append(hostOnlySecrets, secret)

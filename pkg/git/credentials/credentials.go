@@ -7,9 +7,14 @@ import (
 )
 
 const (
-	ScmCredentialsSecretLabel     = "appstudio.redhat.com/credentials"
-	ScmSecretHostnameLabel        = "appstudio.redhat.com/scm.host"
-	ScmSecretRepositoryAnnotation = "appstudio.redhat.com/scm.repository"
+	// TODO remove once nothing uses the old appstudio.redhat.com-prefixed label/annotation names anymore
+	ScmCredentialsSecretLabelOldName     = "appstudio.redhat.com/credentials"
+	ScmSecretHostnameLabelOldName        = "appstudio.redhat.com/scm.host"
+	ScmSecretRepositoryAnnotationOldName = "appstudio.redhat.com/scm.repository"
+
+	ScmCredentialsSecretLabel     = "build.konflux-ci.dev/credentials"
+	ScmSecretHostnameLabel        = "build.konflux-ci.dev/scm.host"
+	ScmSecretRepositoryAnnotation = "build.konflux-ci.dev/scm.repository"
 )
 
 type BasicAuthCredentials struct {
