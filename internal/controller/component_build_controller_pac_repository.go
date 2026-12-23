@@ -200,6 +200,18 @@ func (r *ComponentBuildReconciler) ensurePaCRepository(ctx context.Context, comp
 
 		repositorySettingsUpdated := false
 		repositoryParamsUpdated := false
+		gitProviderSecretUpdated := false
+
+		// Recompute the desired GitProvider config (secret reference, or nil when the GitHub App is used)
+		// to pick up a changed or cleared explicit scmSecret, or a switch to/from the GitHub App.
+		desiredRepository, err := generatePACRepository(*component, pacConfig, repositorySettings, skipBuildsMap)
+		if err != nil {
+			return "", err
+		}
+		if !reflect.DeepEqual(repository.Spec.GitProvider, desiredRepository.Spec.GitProvider) {
+			repository.Spec.GitProvider = desiredRepository.Spec.GitProvider
+			gitProviderSecretUpdated = true
+		}
 
 		// Initialize Settings if nil
 		if repository.Spec.Settings == nil {
@@ -243,7 +255,7 @@ func (r *ComponentBuildReconciler) ensurePaCRepository(ctx context.Context, comp
 			repositoryParamsUpdated = updatePaCRepositorySkipBuildsParams(repository, skipBuildsMap)
 		}
 
-		if (len(repository.OwnerReferences) > pacRepositoryOwnersNumber) || repositorySettingsUpdated || repositoryParamsUpdated || gitProviderTypeUpdated {
+		if (len(repository.OwnerReferences) > pacRepositoryOwnersNumber) || repositorySettingsUpdated || repositoryParamsUpdated || gitProviderTypeUpdated || gitProviderSecretUpdated {
 			if err := r.Client.Update(ctx, repository); err != nil {
 				log.Error(err, "failed to update existing PaC repository with component owner reference", "PaCRepositoryName", repository.Name)
 				return "", err
