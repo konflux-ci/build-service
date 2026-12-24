@@ -3,20 +3,25 @@ package common
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	applicationApi "github.com/konflux-ci/application-api/api/konflux/v1alpha1"
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/constants"
 	"github.com/onsi/ginkgo/v2"
+	g "github.com/onsi/ginkgo/v2"
 	pipeline "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
+	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"knative.dev/pkg/apis"
-	crclient "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Method to get a component pipelinerun using label selector
-func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipelineType, eventType, sha string) (*pipeline.PipelineRun, error) {
+// Method to get a component pipelinerun using label selector and target branch annotation
+func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipelineType, eventType, sha, targetBranch, contextDir string) (*pipeline.PipelineRun, error) {
 	pipelineRunLabels := map[string]string{"build.konflux-ci.dev/component": componentName}
 	if pipelineType != "" {
 		pipelineRunLabels["pipelines.konflux-ci.dev/type"] = pipelineType
@@ -28,27 +33,40 @@ func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipe
 		pipelineRunLabels["pipelinesascode.tekton.dev/sha"] = sha
 	}
 	list := &pipeline.PipelineRunList{}
-	err := s.KubeRest().List(context.Background(), list, &crclient.ListOptions{LabelSelector: labels.SelectorFromSet(pipelineRunLabels), Namespace: namespace})
+	err := s.KubeRest().List(context.Background(), list, &client.ListOptions{LabelSelector: labels.SelectorFromSet(pipelineRunLabels), Namespace: namespace})
 	if err != nil {
 		return nil, fmt.Errorf("error listing pipelineruns in %s namespace: %v", namespace, err)
 	}
-	if len(list.Items) == 1 {
-		return &list.Items[0], nil
+
+	// filter pipelineRuns based on annotations values
+	pipelineRuns := make([]pipeline.PipelineRun, 0, len(list.Items))
+	for _, pr := range list.Items {
+		if targetBranch != "" && pr.GetAnnotations()["build.konflux-ci.dev/target_branch"] != targetBranch {
+			continue
+		}
+		if contextDir != "" && pr.GetAnnotations()["build.konflux-ci.dev/context"] != contextDir {
+			continue
+		}
+		pipelineRuns = append(pipelineRuns, pr)
 	}
-	if len(list.Items) > 1 {
+
+	if len(pipelineRuns) == 1 {
+		return &pipelineRuns[0], nil
+	}
+	if len(pipelineRuns) > 1 {
 		return nil, fmt.Errorf("more than one pipelinerun found for component %s", componentName)
 	}
 	return nil, fmt.Errorf("no pipelinerun found for component %s", componentName)
 }
 
 // WaitForComponentPipelineToBeFinished waits for a given component PipelineRun to be finished
-func (s *SuiteController) WaitForComponentPipelineToBeFinished(component *applicationApi.Component, pipelineType, eventType, sha string) error {
+func (s *SuiteController) WaitForComponentPipelineToBeFinished(component *applicationApi.Component, pipelineType, eventType, sha, targetBranch, contextDir string) error {
 	pr := &pipeline.PipelineRun{}
 
 	const pipelineCompletionTimeout = 30 * time.Minute
 
 	err := wait.PollUntilContextTimeout(context.Background(), constants.PipelineRunPollingInterval, pipelineCompletionTimeout, true, func(ctx context.Context) (done bool, err error) {
-		pr, err = s.GetComponentPipelineRun(component.GetName(), component.GetNamespace(), pipelineType, eventType, sha)
+		pr, err = s.GetComponentPipelineRun(component.GetName(), component.GetNamespace(), pipelineType, eventType, sha, targetBranch, contextDir)
 
 		if err != nil {
 			ginkgo.GinkgoWriter.Printf("failed to get pipelinerun for the Component %s/%s\n", component.GetNamespace(), component.GetName())
@@ -72,6 +90,65 @@ func (s *SuiteController) WaitForComponentPipelineToBeFinished(component *applic
 	})
 	if err != nil {
 		return err
+	}
+	return nil
+}
+
+// ListAllPipelineRuns returns a list of all pipelineRuns in a namespace.
+func (s *SuiteController) ListAllPipelineRuns(ns string) (*pipeline.PipelineRunList, error) {
+	pipelineRunList := &pipeline.PipelineRunList{}
+	if err := s.KubeRest().List(context.Background(), pipelineRunList, &client.ListOptions{Namespace: ns}); err != nil {
+		return nil, fmt.Errorf("failed to list pipelineruns in namespace %s: %w", ns, err)
+	}
+	return pipelineRunList, nil
+}
+
+// DeletePipelineRunIgnoreFinalizers deletes PipelineRuns (removing the finalizers field, first)
+func (s *SuiteController) DeletePipelineRunIgnoreFinalizers(ns, name string) error {
+	err := wait.PollUntilContextTimeout(context.Background(), time.Second, 30*time.Second, true, func(ctx context.Context) (done bool, err error) {
+		pipelineRunCR := pipeline.PipelineRun{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: ns,
+			},
+		}
+		patch := client.RawPatch(types.JSONPatchType, []byte(`[{"op":"remove","path":"/metadata/finalizers"}]`))
+		if err := s.KubeRest().Patch(context.Background(), &pipelineRunCR, patch); err != nil {
+			if errors.IsNotFound(err) {
+				// PipelinerRun CR is already removed
+				return true, nil
+			}
+			g.GinkgoWriter.Printf("unable to patch PipelineRun '%s' in '%s': %v\n", pipelineRunCR.Name, pipelineRunCR.Namespace, err)
+			return false, nil
+
+		}
+		if err := s.KubeRest().Delete(context.Background(), &pipelineRunCR); err != nil {
+			if strings.HasSuffix(err.Error(), " not found") {
+				return true, nil
+			} else {
+				g.GinkgoWriter.Printf("unable to delete PipelineRun '%s' in '%s': %v\n", pipelineRunCR.Name, pipelineRunCR.Namespace, err)
+				return false, nil
+			}
+		}
+		return true, nil
+	})
+	if err != nil {
+		return fmt.Errorf("deletion of PipelineRun '%s' in '%s' timed out", name, ns)
+	}
+	return nil
+}
+
+// DeleteAllPipelineRunsInASpecificNamespace deletes all PipelineRuns in a given namespace (removing the finalizers field, first)
+func (s *SuiteController) DeleteAllPipelineRunsInASpecificNamespace(ns string) error {
+	pipelineRunList, err := s.ListAllPipelineRuns(ns)
+	if err != nil || pipelineRunList == nil {
+		return fmt.Errorf("unable to list all PipelineRuns in '%s': %v", ns, err)
+	}
+	for _, pipelineRun := range pipelineRunList.Items {
+		err := s.DeletePipelineRunIgnoreFinalizers(ns, pipelineRun.Name)
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
