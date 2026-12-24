@@ -433,7 +433,7 @@ func (f *ForgejoClient) GetBranchSha(repoUrl string, branchName string) (string,
 
 	branch, resp, err := f.getBranch(owner, repository, branchName)
 	if err != nil {
-		return "", refineGitHostingServiceError(resp.Response, err)
+		return "", refineGitHostingServiceError(resp, err)
 	}
 	if branch == nil {
 		return "", boerrors.NewBuildOpError(boerrors.EForgejoBranchDoesntExist, fmt.Errorf("branch '%s' does not exist", branchName))
