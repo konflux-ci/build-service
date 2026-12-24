@@ -97,9 +97,10 @@ func GetBaseUrl(repoUrl string) (string, error) {
 // refineGitHostingServiceError generates expected permanent error from Forgejo response.
 // If no one is detected, the original error will be returned.
 // refineGitHostingServiceError should be called just after every Forgejo API call.
-func refineGitHostingServiceError(response *http.Response, originErr error) error {
-	// Forgejo SDK APIs do not return a http.Response object if the error is not related to an HTTP request.
-	if response == nil {
+func refineGitHostingServiceError(response *forgejo.Response, originErr error) error {
+	// Forgejo SDK APIs do not return a response object if the error is not related to an HTTP request
+	// (for example when the host cannot be reached at all).
+	if response == nil || response.Response == nil {
 		return originErr
 	}
 
@@ -145,7 +146,7 @@ func (f *ForgejoClient) createBranch(owner, repository, branchName, baseBranchNa
 	// Get the base branch to get the commit SHA
 	baseBranch, resp, err := f.getBranch(owner, repository, baseBranchName)
 	if err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 	if baseBranch == nil {
 		return fmt.Errorf("base branch '%s' not found", baseBranchName)
@@ -154,7 +155,7 @@ func (f *ForgejoClient) createBranch(owner, repository, branchName, baseBranchNa
 	opts.OldBranchName = baseBranchName
 
 	_, resp, err = f.client.CreateBranch(owner, repository, opts)
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 func (f *ForgejoClient) deleteBranch(owner, repository, branchName string) (bool, error) {
@@ -164,7 +165,7 @@ func (f *ForgejoClient) deleteBranch(owner, repository, branchName string) (bool
 			// The given branch doesn't exist
 			return false, nil
 		}
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 	return deleted, nil
 }
@@ -172,7 +173,7 @@ func (f *ForgejoClient) deleteBranch(owner, repository, branchName string) (bool
 func (f *ForgejoClient) getDefaultBranch(owner, repository string) (string, error) {
 	repo, resp, err := f.client.GetRepo(owner, repository)
 	if err != nil {
-		return "", refineGitHostingServiceError(resp.Response, err)
+		return "", refineGitHostingServiceError(resp, err)
 	}
 	if repo == nil {
 		return "", fmt.Errorf("repository info is empty in Forgejo API response")
@@ -189,7 +190,7 @@ func (f *ForgejoClient) downloadFileContent(owner, repository, branch, filePath 
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			return nil, errors.New("not found")
 		}
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 
 	// Forgejo returns file content in the Content field
@@ -260,7 +261,7 @@ func (f *ForgejoClient) fileExist(owner, repository, branch, filePath string) (b
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			return false, "", nil
 		}
-		return false, "", refineGitHostingServiceError(resp.Response, err)
+		return false, "", refineGitHostingServiceError(resp, err)
 	}
 	if contents == nil {
 		return false, "", nil
@@ -278,7 +279,7 @@ func (f *ForgejoClient) filesInDirectory(owner, repository, branch, directoryPat
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			return files, nil
 		}
-		return files, refineGitHostingServiceError(resp.Response, err)
+		return files, refineGitHostingServiceError(resp, err)
 	}
 
 	for _, content := range contents {
@@ -295,7 +296,7 @@ func (f *ForgejoClient) filesInDirectory(owner, repository, branch, directoryPat
 func (f *ForgejoClient) isRepositoryPublic(owner, repository string) (bool, error) {
 	repo, resp, err := f.client.GetRepo(owner, repository)
 	if err != nil {
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 	if repo == nil {
 		return false, fmt.Errorf("repository info is empty in Forgejo API response")
@@ -339,7 +340,7 @@ func (f *ForgejoClient) commitFilesIntoBranch(owner, repository, branchName, com
 				if resp != nil && resp.StatusCode == http.StatusNotFound {
 					continue
 				}
-				return refineGitHostingServiceError(resp.Response, err)
+				return refineGitHostingServiceError(resp, err)
 			}
 			continue
 		}
@@ -359,7 +360,7 @@ func (f *ForgejoClient) commitFilesIntoBranch(owner, repository, branchName, com
 			}
 			_, resp, err := f.client.UpdateFile(owner, repository, file.FullPath, opts)
 			if err != nil {
-				return refineGitHostingServiceError(resp.Response, err)
+				return refineGitHostingServiceError(resp, err)
 			}
 		} else {
 			// Create new file
@@ -375,7 +376,7 @@ func (f *ForgejoClient) commitFilesIntoBranch(owner, repository, branchName, com
 			}
 			_, resp, err := f.client.CreateFile(owner, repository, file.FullPath, opts)
 			if err != nil {
-				return refineGitHostingServiceError(resp.Response, err)
+				return refineGitHostingServiceError(resp, err)
 			}
 		}
 	}
@@ -419,7 +420,7 @@ func (f *ForgejoClient) commitDeletesIntoBranch(owner, repository, branchName, c
 			if resp != nil && resp.StatusCode == http.StatusNotFound {
 				continue
 			}
-			return refineGitHostingServiceError(resp.Response, err)
+			return refineGitHostingServiceError(resp, err)
 		}
 	}
 
@@ -438,7 +439,7 @@ func (f *ForgejoClient) findPullRequestByBranches(owner, repository, headBranch,
 
 	prs, resp, err := f.client.ListRepoPullRequests(owner, repository, opts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 
 	// Filter by head and base branches
@@ -472,7 +473,7 @@ func (f *ForgejoClient) createPullRequestWithinRepository(owner, repository, hea
 
 	pr, resp, err := f.client.CreatePullRequest(owner, repository, opts)
 	if err != nil {
-		return "", refineGitHostingServiceError(resp.Response, err)
+		return "", refineGitHostingServiceError(resp, err)
 	}
 
 	return pr.HTMLURL, nil
@@ -483,12 +484,12 @@ func (f *ForgejoClient) diffNotEmpty(owner, repository, headBranch, baseBranch s
 	// Get branch info for both branches
 	headBranchInfo, resp, err := f.client.GetRepoBranch(owner, repository, headBranch)
 	if err != nil {
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 
 	baseBranchInfo, resp, err := f.client.GetRepoBranch(owner, repository, baseBranch)
 	if err != nil {
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 
 	// If the commit SHAs are the same, there's no diff
@@ -513,7 +514,7 @@ func (f *ForgejoClient) getWebhookByTargetUrl(owner, repository, webhookTargetUr
 
 	webhooks, resp, err := f.client.ListRepoHooks(owner, repository, opts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 
 	for _, webhook := range webhooks {
@@ -528,7 +529,7 @@ func (f *ForgejoClient) getWebhookByTargetUrl(owner, repository, webhookTargetUr
 // createWebhook creates a new webhook in the repository
 func (f *ForgejoClient) createWebhook(owner, repository string, hook *forgejo.CreateHookOption) (*forgejo.Hook, error) {
 	webhook, resp, err := f.client.CreateRepoHook(owner, repository, *hook)
-	return webhook, refineGitHostingServiceError(resp.Response, err)
+	return webhook, refineGitHostingServiceError(resp, err)
 }
 
 // updateWebhook updates an existing webhook
@@ -537,13 +538,13 @@ func (f *ForgejoClient) updateWebhook(owner, repository string, webhookID int64,
 	if err != nil {
 		return err
 	}
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 // deleteWebhook deletes a webhook
 func (f *ForgejoClient) deleteWebhook(owner, repository string, webhookID int64) error {
 	resp, err := f.client.DeleteRepoHook(owner, repository, webhookID)
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 // base64Encode encodes a byte slice to base64 string as required by Forgejo API
