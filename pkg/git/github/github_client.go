@@ -292,7 +292,7 @@ func (g *GithubClient) FindUnmergedPaCMergeRequest(repoUrl string, d *gp.MergeRe
 	}
 	pullRequests, resp, err := g.client.PullRequests.List(context.Background(), owner, repository, opts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 	if len(pullRequests) == 0 {
 		return nil, nil
