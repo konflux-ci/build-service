@@ -89,9 +89,10 @@ func GetBaseUrl(repoUrl string) (string, error) {
 // refineGitHostingServiceError generates expected permanent error from GitHub response.
 // If no one is detected, the original error will be returned.
 // refineGitHostingServiceError should be called just after every GitHub API call.
-func refineGitHostingServiceError(response *http.Response, originErr error) error {
-	// go-gitlab APIs do not return a http.Response object if the error is not related to an HTTP request.
-	if response == nil {
+func refineGitHostingServiceError(response *gitlab.Response, originErr error) error {
+	// go-gitlab APIs do not return a response object if the error is not related to an HTTP request
+	// (for example when the host cannot be reached at all).
+	if response == nil || response.Response == nil {
 		// This is one of auth errors net/http: invalid header field value for \"Private-Token\"
 		if strings.Contains(originErr.Error(), "The provided authorization grant is invalid") || strings.Contains(originErr.Error(), "401 Unauthorized") || strings.Contains(originErr.Error(), "Private-Token") {
 			return boerrors.NewBuildOpError(boerrors.EGitLabTokenUnauthorized, originErr)
@@ -149,18 +150,18 @@ func (g *GitlabClient) createBranch(projectPath, branchName, baseBranchName stri
 		Ref:    &baseBranchName,
 	}
 	if _, resp, err := g.client.Branches.CreateBranch(projectPath, opts); err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 	return nil
 }
 
 func (g *GitlabClient) deleteBranch(projectPath, branch string) (bool, error) {
 	if resp, err := g.client.Branches.DeleteBranch(projectPath, branch); err != nil {
-		if resp.Response.StatusCode == 404 {
+		if resp != nil && resp.Response != nil && resp.Response.StatusCode == http.StatusNotFound {
 			// The given branch doesn't exist
 			return false, nil
 		}
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 	return true, nil
 }
@@ -168,8 +169,10 @@ func (g *GitlabClient) deleteBranch(projectPath, branch string) (bool, error) {
 func (g *GitlabClient) getDefaultBranch(projectPath string) (string, error) {
 	projectInfo, resp, err := g.client.Projects.GetProject(projectPath, nil)
 	if err != nil {
+		// Keep the pre-existing behaviour of this site: without a response the
+		// error is passed through unchanged, it is not classified.
 		if resp != nil {
-			err = refineGitHostingServiceError(resp.Response, err)
+			err = refineGitHostingServiceError(resp, err)
 		}
 		return "", err
 	}
@@ -343,7 +346,7 @@ func (g *GitlabClient) commitFilesIntoBranch(projectPath, branchName, commitMess
 		Actions:       actions,
 	}
 	if _, resp, err := g.client.Commits.CreateCommit(projectPath, opts); err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 	return nil
 }
@@ -433,7 +436,7 @@ func (g *GitlabClient) getWebhookByTargetUrl(projectPath, webhookTargetUrl strin
 		if resp == nil {
 			return nil, err
 		}
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 	for _, webhook := range webhooks {
 		if webhook.URL == webhookTargetUrl {
@@ -447,13 +450,13 @@ func (g *GitlabClient) getWebhookByTargetUrl(projectPath, webhookTargetUrl strin
 func (g *GitlabClient) createPaCWebhook(projectPath, webhookTargetUrl, webhookSecret string) (*gitlab.ProjectHook, error) {
 	opts := getPaCWebhookOpts(webhookTargetUrl, webhookSecret)
 	hook, resp, err := g.client.Projects.AddProjectHook(projectPath, opts)
-	return hook, refineGitHostingServiceError(resp.Response, err)
+	return hook, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GitlabClient) updatePaCWebhook(projectPath string, webhookId int, webhookTargetUrl, webhookSecret string) (*gitlab.ProjectHook, error) {
 	opts := gitlab.EditProjectHookOptions(*getPaCWebhookOpts(webhookTargetUrl, webhookSecret))
 	hook, resp, err := g.client.Projects.EditProjectHook(projectPath, webhookId, &opts)
-	return hook, refineGitHostingServiceError(resp.Response, err)
+	return hook, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GitlabClient) deleteWebhook(projectPath string, webhookId int) error {
@@ -464,7 +467,7 @@ func (g *GitlabClient) deleteWebhook(projectPath string, webhookId int) error {
 	if resp.StatusCode == 404 {
 		return nil
 	}
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 func getPaCWebhookOpts(webhookTargetUrl, webhookSecret string) *gitlab.AddProjectHookOptions {

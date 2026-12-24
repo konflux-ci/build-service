@@ -41,13 +41,14 @@ func getOwnerAndRepoFromUrl(repoUrl string) (owner string, repository string) {
 // refineGitHostingServiceError generates expected permanent error from GitHub response.
 // If no one is detected, the original error will be returned.
 // RefineGitHostingServiceError should be called just after every GitHub API call.
-func refineGitHostingServiceError(response *http.Response, originErr error) error {
+func refineGitHostingServiceError(response *github.Response, originErr error) error {
 	if originErr != nil && strings.Contains(originErr.Error(), "Repository rule violations") {
 		return boerrors.NewBuildOpError(boerrors.ERepositoryRuleViolation, originErr)
 	}
 
-	// go-github APIs do not return a http.Response object if the error is not related to an HTTP request.
-	if response == nil {
+	// go-github APIs do not return a response object if the error is not related to an HTTP request
+	// (for example when the host cannot be reached at all).
+	if response == nil || response.Response == nil {
 		return originErr
 	}
 	if _, ok := originErr.(*github.RateLimitError); ok {
@@ -72,6 +73,16 @@ func refineGitHostingServiceError(response *http.Response, originErr error) erro
 	}
 }
 
+// githubStatusCode returns the HTTP status of a GitHub API response, or 0 when the
+// request failed before any HTTP response existed (host unreachable, DNS
+// failure, connection reset, ...).
+func githubStatusCode(response *github.Response) int {
+	if response == nil || response.Response == nil {
+		return 0
+	}
+	return response.StatusCode
+}
+
 func (g *GithubClient) branchExist(owner, repository, branch string) (bool, error) {
 	_, resp, err := g.client.Git.GetRef(g.ctx, owner, repository, "refs/heads/"+branch)
 	if err == nil {
@@ -80,11 +91,11 @@ func (g *GithubClient) branchExist(owner, repository, branch string) (bool, erro
 	if resp == nil {
 		return false, err
 	}
-	if resp.StatusCode == 404 {
+	if githubStatusCode(resp) == http.StatusNotFound {
 		return false, nil
 	}
 
-	return false, refineGitHostingServiceError(resp.Response, err)
+	return false, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) getBranch(owner, repository, branch string) (*github.Reference, error) {
@@ -95,11 +106,11 @@ func (g *GithubClient) getBranch(owner, repository, branch string) (*github.Refe
 	if resp == nil {
 		return nil, err
 	}
-	if resp.StatusCode == 404 {
+	if githubStatusCode(resp) == http.StatusNotFound {
 		return nil, boerrors.NewBuildOpError(boerrors.EGitHubBranchDoesntExist, err)
 	}
 
-	return nil, refineGitHostingServiceError(resp.Response, err)
+	return nil, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) createBranch(owner, repository, branch, baseBranch string) (*github.Reference, error) {
@@ -112,17 +123,17 @@ func (g *GithubClient) createBranch(owner, repository, branch, baseBranch string
 		Object: &github.GitObject{SHA: baseBranchRef.Object.SHA},
 	}
 	ref, resp, err := g.client.Git.CreateRef(g.ctx, owner, repository, newBranchRef)
-	return ref, refineGitHostingServiceError(resp.Response, err)
+	return ref, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) deleteBranch(owner, repository, branch string) (bool, error) {
 	resp, err := g.client.Git.DeleteRef(g.ctx, owner, repository, "refs/heads/"+branch)
 	if err != nil {
-		if resp.Response.StatusCode == 422 {
+		if resp != nil && resp.Response != nil && resp.Response.StatusCode == http.StatusUnprocessableEntity {
 			// The given branch doesn't exist
 			return false, nil
 		}
-		return false, refineGitHostingServiceError(resp.Response, err)
+		return false, refineGitHostingServiceError(resp, err)
 	}
 	return true, nil
 }
@@ -130,7 +141,7 @@ func (g *GithubClient) deleteBranch(owner, repository, branch string) (bool, err
 func (g *GithubClient) getDefaultBranch(owner, repository string) (string, error) {
 	repositoryInfo, resp, err := g.client.Repositories.Get(g.ctx, owner, repository)
 	if err != nil {
-		return "", refineGitHostingServiceError(resp.Response, err)
+		return "", refineGitHostingServiceError(resp, err)
 	}
 	if repositoryInfo == nil {
 		return "", fmt.Errorf("repository info is empty in GitHub API response")
@@ -148,12 +159,12 @@ func (g *GithubClient) downloadFileContent(owner, repository, branch, filePath s
 	fileContentReader, resp, err := g.client.Repositories.DownloadContents(g.ctx, owner, repository, filePath, opts)
 	if err != nil {
 		// It's not clear when it returns 404 or 200 with the error message. Check both.
-		if resp.StatusCode == 404 || strings.Contains(err.Error(), "no file named") {
+		if (resp != nil && resp.Response != nil && resp.Response.StatusCode == http.StatusNotFound) || strings.Contains(err.Error(), "no file named") {
 			// Given file not found
 			return nil, errors.New("not found")
 		}
 
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 
 	return io.ReadAll(fileContentReader)
@@ -197,10 +208,10 @@ func (g *GithubClient) filesExistInDirectory(owner, repository, branch, director
 	}
 	_, dirContent, resp, err := g.client.Repositories.GetContents(g.ctx, owner, repository, directoryPath, opts)
 	if err != nil {
-		switch resp.StatusCode {
-		case 401:
+		switch githubStatusCode(resp) {
+		case http.StatusUnauthorized:
 			return existingFiles, boerrors.NewBuildOpError(boerrors.EGitHubTokenUnauthorized, err)
-		case 404:
+		case http.StatusNotFound:
 			return existingFiles, nil
 		}
 		return existingFiles, err
@@ -231,10 +242,10 @@ func (g *GithubClient) filesInDirectory(owner, repository, branch, directoryPath
 	}
 	_, dirContent, resp, err := g.client.Repositories.GetContents(g.ctx, owner, repository, directoryPath, opts)
 	if err != nil {
-		switch resp.StatusCode {
-		case 401:
+		switch githubStatusCode(resp) {
+		case http.StatusUnauthorized:
 			return files, boerrors.NewBuildOpError(boerrors.EGitHubTokenUnauthorized, err)
-		case 404:
+		case http.StatusNotFound:
 			return files, nil
 		}
 		return files, err
@@ -264,7 +275,7 @@ func (g *GithubClient) createTree(owner, repository string, baseRef *github.Refe
 	}
 
 	tree, resp, err := g.client.Git.CreateTree(g.ctx, owner, repository, *baseRef.Object.SHA, entries)
-	return tree, refineGitHostingServiceError(resp.Response, err)
+	return tree, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) deleteFromTree(owner, repository string, baseRef *github.Reference, files []gp.RepositoryFile) (tree *github.Tree, err error) {
@@ -279,7 +290,7 @@ func (g *GithubClient) deleteFromTree(owner, repository string, baseRef *github.
 	}
 
 	tree, resp, err := g.client.Git.CreateTree(g.ctx, owner, repository, *baseRef.Object.SHA, entries)
-	return tree, refineGitHostingServiceError(resp.Response, err)
+	return tree, refineGitHostingServiceError(resp, err)
 }
 
 // getCommitAuthor returns a CommitAuthor for the given name and email, or nil
@@ -299,7 +310,7 @@ func (g *GithubClient) addCommitToBranch(owner, repository, authorName, authorEm
 	// Get the parent commit to attach the commit to.
 	parent, resp, err := g.client.Repositories.GetCommit(g.ctx, owner, repository, *ref.Object.SHA, nil)
 	if err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 	// This is not always populated, but is needed.
 	parent.Commit.SHA = parent.SHA
@@ -317,13 +328,13 @@ func (g *GithubClient) addCommitToBranch(owner, repository, authorName, authorEm
 	commit := &github.Commit{Author: commitAuthor, Committer: commitAuthor, Message: &commitMessage, Tree: tree, Parents: []*github.Commit{parent.Commit}}
 	newCommit, resp, err := g.client.Git.CreateCommit(g.ctx, owner, repository, commit)
 	if err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 
 	// Attach the created commit to the given branch.
 	ref.Object.SHA = newCommit.SHA
 	_, resp, err = g.client.Git.UpdateRef(g.ctx, owner, repository, ref, false)
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 // Creates commit into specified branch that deletes given files.
@@ -332,7 +343,7 @@ func (g *GithubClient) addDeleteCommitToBranch(owner, repository, authorName, au
 	// Get the parent commit to attach the commit to.
 	parent, resp, err := g.client.Repositories.GetCommit(g.ctx, owner, repository, *ref.Object.SHA, nil)
 	if err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 	// This is not always populated, but needed.
 	parent.Commit.SHA = parent.SHA
@@ -350,13 +361,13 @@ func (g *GithubClient) addDeleteCommitToBranch(owner, repository, authorName, au
 	commit := &github.Commit{Author: commitAuthor, Committer: commitAuthor, Message: &commitMessage, Tree: tree, Parents: []*github.Commit{parent.Commit}}
 	newCommit, resp, err := g.client.Git.CreateCommit(g.ctx, owner, repository, commit)
 	if err != nil {
-		return refineGitHostingServiceError(resp.Response, err)
+		return refineGitHostingServiceError(resp, err)
 	}
 
 	// Attach the created commit to the given branch.
 	ref.Object.SHA = newCommit.SHA
 	_, resp, err = g.client.Git.UpdateRef(g.ctx, owner, repository, ref, false)
-	return refineGitHostingServiceError(resp.Response, err)
+	return refineGitHostingServiceError(resp, err)
 }
 
 // findPullRequestByBranchesWithinRepository searches for a PR within repository by current and target (base) branch.
@@ -369,7 +380,7 @@ func (g *GithubClient) findPullRequestByBranchesWithinRepository(owner, reposito
 	}
 	prs, resp, err := g.client.PullRequests.List(g.ctx, owner, repository, opts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 	switch len(prs) {
 	case 0:
@@ -396,7 +407,7 @@ func (g *GithubClient) createPullRequestWithinRepository(owner, repository, bran
 
 	pr, resp, err := g.client.PullRequests.Create(g.ctx, owner, repository, newPRData)
 	if err != nil {
-		return "", refineGitHostingServiceError(resp.Response, err)
+		return "", refineGitHostingServiceError(resp, err)
 	}
 
 	return pr.GetHTMLURL(), nil
@@ -408,7 +419,7 @@ func (g *GithubClient) getWebhookByTargetUrl(owner, repository, webhookTargetUrl
 	listOpts := &github.ListOptions{PerPage: 100}
 	webhooks, resp, err := g.client.Repositories.ListHooks(g.ctx, owner, repository, listOpts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 
 	for _, webhook := range webhooks {
@@ -422,19 +433,24 @@ func (g *GithubClient) getWebhookByTargetUrl(owner, repository, webhookTargetUrl
 
 func (g *GithubClient) createWebhook(owner, repository string, webhook *github.Hook) (*github.Hook, error) {
 	webhook, resp, err := g.client.Repositories.CreateHook(g.ctx, owner, repository, webhook)
-	return webhook, refineGitHostingServiceError(resp.Response, err)
+	return webhook, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) updateWebhook(owner, repository string, webhook *github.Hook) (*github.Hook, error) {
 	webhook, resp, err := g.client.Repositories.EditHook(g.ctx, owner, repository, *webhook.ID, webhook)
-	return webhook, refineGitHostingServiceError(resp.Response, err)
+	return webhook, refineGitHostingServiceError(resp, err)
 }
 
 func (g *GithubClient) deleteWebhook(owner, repository string, webhookId int64) error {
 	resp, err := g.client.Repositories.DeleteHook(g.ctx, owner, repository, webhookId)
 	if err != nil {
-		switch resp.StatusCode {
-		case 401:
+		if resp == nil || resp.Response == nil {
+			// No HTTP response was received, so the outcome is unknown.
+			// Return the SDK error.
+			return err
+		}
+		switch githubStatusCode(resp) {
+		case http.StatusUnauthorized:
 			return boerrors.NewBuildOpError(boerrors.EGitHubTokenUnauthorized, err)
 		case 404:
 			// Note: GitHub responds 404 in the following two cases:
@@ -449,7 +465,7 @@ func (g *GithubClient) deleteWebhook(owner, repository string, webhookId int64) 
 func (g *GithubClient) getRepositoryInfo(owner, repository string) (*github.Repository, error) {
 	repo, resp, err := g.client.Repositories.Get(g.ctx, owner, repository)
 	if err != nil {
-		if resp.StatusCode == 404 {
+		if githubStatusCode(resp) == http.StatusNotFound {
 			return nil, nil
 		}
 		return nil, err

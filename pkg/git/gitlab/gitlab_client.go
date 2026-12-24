@@ -287,7 +287,7 @@ func (g *GitlabClient) FindUnmergedPaCMergeRequest(repoUrl string, d *gp.MergeRe
 	}
 	mrs, resp, err := g.client.MergeRequests.ListProjectMergeRequests(projectPath, opts)
 	if err != nil {
-		return nil, refineGitHostingServiceError(resp.Response, err)
+		return nil, refineGitHostingServiceError(resp, err)
 	}
 	if len(mrs) == 0 {
 		return nil, nil
