@@ -2104,8 +2104,8 @@ github.com/klauspost/cpuid/v2 v2.2.3/go.mod h1:RVVoqg1df56z8g3pUjL/3lE5UfnlrJX8t
 github.com/klauspost/cpuid/v2 v2.2.5/go.mod h1:Lcz8mBdAVJIBVzewtcLocK12l3Y+JytZYpaMropDUws=
 github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
 github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
-github.com/konflux-ci/application-api v0.0.0-20261203143105-e55fcb8b5b78 h1:m9J/XXXGUvEDR+r8lRe1jxIPSGOlmbMe4YJNO4FHBfI=
-github.com/konflux-ci/application-api v0.0.0-20261203143105-e55fcb8b5b78/go.mod h1:948Z+a1IbfRT0RtoHzWWSN9YEucSbMJTHaMhz7dVICc=
+github.com/konflux-ci/application-api v0.0.0-20261222151753-2df750800850 h1:B9aBf+kCSH9QS8M4DBTMQjE90aKN2CttJXv3ACR/hqY=
+github.com/konflux-ci/application-api v0.0.0-20261222151753-2df750800850/go.mod h1:948Z+a1IbfRT0RtoHzWWSN9YEucSbMJTHaMhz7dVICc=
 github.com/konflux-ci/build-service v0.0.0-20240611083846-2dee6cfe6fe4 h1:oZpPHgpAUI9OyvirRJ+0r0QFuiP8Par/CFZIwlr/6Ps=
 github.com/konflux-ci/build-service v0.0.0-20240611083846-2dee6cfe6fe4/go.mod h1:KgSj+voT2lpIu54zzUkHEXCMdnMGmf+Z9cQh+wTQ6ns=
 github.com/konflux-ci/e2e-tests v0.0.0-20261217093020-abda3ba96d61 h1:dwD4vnE5KCc6oLvyDr0Vo13ZFmL/tp8O5LuQJTsxGCc=
