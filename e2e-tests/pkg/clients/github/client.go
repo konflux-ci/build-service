@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/gofri/go-github-ratelimit/v2/github_ratelimit"
-	"github.com/google/go-github/v66/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/utils"
 	"golang.org/x/oauth2"
 )
