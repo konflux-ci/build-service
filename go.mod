@@ -31,7 +31,7 @@ require (
 require (
 	github.com/konflux-ci/application-api v0.0.0-20261203143105-e55fcb8b5b78
 	github.com/konflux-ci/image-controller v0.0.0-20250424143112-69ec692d353c
-	github.com/konflux-ci/release-service v0.0.0-20240610124538-758a1d48d002
+	github.com/konflux-ci/release-service v0.0.0-20261223090019-da3529c8f4c6
 	github.com/openshift-pipelines/pipelines-as-code v0.48.0
 	github.com/tektoncd/pipeline v1.11.1
 )
