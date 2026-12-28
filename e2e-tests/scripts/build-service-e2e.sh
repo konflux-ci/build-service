@@ -27,6 +27,9 @@ load_envs() {
         [GITLAB_BOT_TOKEN]="${konflux_ci_secrets_file}/gitlab-bot-token"
         [SMEE_CHANNEL]="${konflux_ci_secrets_file}/smee-channel"
         [CODEBERG_BOT_TOKEN]="${konflux_ci_secrets_file}/codeberg-bot-token"
+        [GITHUB_TOKEN_INSUFFICIENT_SCOPE]="${konflux_ci_secrets_file}/github-token-insufficient-scope"
+        [GITLAB_TOKEN_INSUFFICIENT_SCOPE]="${konflux_ci_secrets_file}/gitlab-token-insufficient-scope"
+        [CODEBERG_TOKEN_INSUFFICIENT_SCOPE]="${konflux_ci_secrets_file}/codeberg-token-insufficient-scope"
     )
 
     for var in "${!config_envs[@]}"; do

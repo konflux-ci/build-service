@@ -52,6 +52,14 @@ func GetAnnotations(content string) (map[string]string, error) {
 	return pr.ObjectMeta.Annotations, nil
 }
 
+func GetLabels(content string) (map[string]string, error) {
+	var pr pipelinev1.PipelineRun
+	if err := yaml.Unmarshal([]byte(content), &pr); err != nil {
+		return nil, err
+	}
+	return pr.ObjectMeta.Labels, nil
+}
+
 func GeneratePullRequestYamlContent(templateFilePath, outputFilePath, branchName, namespace, testRepoUrl, context, componentName, outputImage, dockerFilePath string) error {
 	// Define the values to replace placeholders
 	data := PullReuestYamlContent{

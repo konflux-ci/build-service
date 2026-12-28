@@ -158,8 +158,10 @@ var _ = framework.BuildSuiteDescribe("Build service E2E tests", Label("build-ser
 				annotations, err := buildutils.GetAnnotations(pullRequestYamlFile.Content)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(annotations["pipelinesascode.tekton.dev/on-cel-expression"]).To(ContainSubstring("event == \"pull_request\" && target_branch == \""+constants.SampleAppTestRivision+"\" && builds_enabled == \"true\" && ( \"go-app/***\".pathChanged() || \".tekton/"+componentName+"-"+firstVersionName+"-pull-request.yaml\".pathChanged() )"), "cel-expression in not correct")
-				Expect(annotations["build.konflux-ci.dev/version"]).To(Equal(firstVersionName), "version value in annotations is not correct")
 				Expect(annotations["build.konflux-ci.dev/context"]).To(Equal(constants.SampleAppTestContextDir), "context in annotations is not correct")
+				// Check labels are correct
+				labels, err := buildutils.GetLabels(pullRequestYamlFile.Content)
+				Expect(labels["build.konflux-ci.dev/version"]).To(Equal(firstVersionName), "version value in labels is not correct")
 			})
 			It("check push.yaml content is correct", func() {
 				// Read the push.yaml file content
@@ -187,8 +189,10 @@ var _ = framework.BuildSuiteDescribe("Build service E2E tests", Label("build-ser
 				annotations, err := buildutils.GetAnnotations(pushYamlFile.Content)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(annotations["pipelinesascode.tekton.dev/on-cel-expression"]).To(ContainSubstring("event == \"push\" && target_branch == \""+constants.SampleAppTestRivision+"\" && builds_enabled == \"true\" && ( \"go-app/***\".pathChanged() || \".tekton/"+componentName+"-"+firstVersionName+"-push.yaml\".pathChanged() )"), "cel-expression in not correct")
-				Expect(annotations["build.konflux-ci.dev/version"]).To(Equal(firstVersionName), "version value in annotations is not correct")
 				Expect(annotations["build.konflux-ci.dev/context"]).To(Equal(constants.SampleAppTestContextDir), "context in annotations is not correct")
+				// Check labels are correct
+				labels, err := buildutils.GetLabels(pushYamlFile.Content)
+				Expect(labels["build.konflux-ci.dev/version"]).To(Equal(firstVersionName), "version value in labels is not correct")
 			})
 			It("triggers a PipelineRun", func() {
 				Eventually(func() error {
