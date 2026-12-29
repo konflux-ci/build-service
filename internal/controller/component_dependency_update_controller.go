@@ -275,6 +275,11 @@ func (r *ComponentDependencyUpdateReconciler) Reconcile(ctx context.Context, req
 	}
 	if nudgedComponentsCount == 0 {
 		log.Info("no components in BuildNudgesRef exist", "BuildNudgesRef", component.Spec.BuildNudgesRef)
+		// In case the nudged components were deleted while running the pipeline
+		if controllerutil.ContainsFinalizer(pipelineRun, NudgeFinalizer) {
+			patch := client.MergeFrom(pipelineRun.DeepCopy())
+			return r.removePipelineFinalizer(ctx, pipelineRun, patch)
+		}
 		return ctrl.Result{}, nil
 	}
 
