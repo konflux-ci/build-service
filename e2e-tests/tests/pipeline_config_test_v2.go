@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/devfile/library/v2/pkg/util"
@@ -171,9 +172,11 @@ var _ = framework.BuildSuiteDescribe("Build service E2E tests", Label("build-ser
 				err = f.AsKubeAdmin.CommonController.WaitForComponentVersionOnboardingToSucceed(componentName, testNamespace, secondVersionName)
 				Expect(err).ShouldNot(HaveOccurred(), fmt.Sprintf("failed while checking component %q version %q status to succeeded", componentName, secondVersionName))
 				// Check the global status message about the PR creation failure
-				status, err := f.AsKubeAdmin.CommonController.GetComponentStatus(componentName, testNamespace)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(status.Message).To(ContainSubstring("Pipeline configuration validation failed"))
+				Eventually(func() bool {
+					status, err := f.AsKubeAdmin.CommonController.GetComponentStatus(componentName, testNamespace)
+					Expect(err).ShouldNot(HaveOccurred())
+					return strings.Contains(status.Message, "Pipeline configuration validation failed")
+				}, 1*time.Minute, time.Second*5).Should(BeTrue(), "timeout waiting for correct component status message")
 				// check pac branch is not created
 				doesExists, err := gitClient.BranchExists(testRepoName, secondVersionPacBranchName)
 				Expect(err).ShouldNot(HaveOccurred())

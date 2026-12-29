@@ -58,7 +58,7 @@ func (gc *GitlabClient) ExistsBranch(projectID, branchName string) (bool, error)
 	if err == nil {
 		return true, nil
 	}
-	if err, ok := err.(*gitlab.ErrorResponse); ok && err.Response.StatusCode == 404 {
+	if err.Error() == "404 Not Found" {
 		return false, nil
 	}
 	return false, err

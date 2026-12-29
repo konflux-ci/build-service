@@ -224,6 +224,8 @@ var _ = framework.BuildSuiteDescribe("Build service E2E tests", Label("build-ser
 				// remove all the existing pipelineruns in the test namespace
 				err := f.AsKubeAdmin.CommonController.DeleteAllPipelineRunsInASpecificNamespace(testNamespace)
 				Expect(err).ShouldNot(HaveOccurred())
+				// sleep for 5 seconds, sometimes pipelineruns are still present in the cluster without throwing any error
+				time.Sleep(5 * time.Second)
 				// Create a temp Branch First
 				tempBranchName := "temp"
 				err = gitClient.CreateBranch(testRepoName, constants.MonoRepoRivision, "", tempBranchName)
