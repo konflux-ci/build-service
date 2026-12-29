@@ -225,6 +225,24 @@ var _ = Describe("Component nudge controller", func() {
 				return pr == nil
 			}, timeout, interval).WithTimeout(ensureTimeout).Should(BeTrue())
 		})
+
+		It("Test finalizer removed if all nudged components deleted", func() {
+			createBuildPipelineRun("test-pipeline-3", UserNamespace, baseComponentName, "")
+			Eventually(func() bool {
+				pr := getPipelineRun("test-pipeline-3", UserNamespace)
+				return controllerutil.ContainsFinalizer(pr, NudgeFinalizer)
+			}, timeout, interval).WithTimeout(ensureTimeout).Should(BeTrue())
+
+			deleteComponentOldModel(operator1Key)
+			deleteComponentOldModel(operator2Key)
+
+			pr := getPipelineRun("test-pipeline-3", UserNamespace)
+			Expect(k8sClient.Delete(ctx, pr)).To(Succeed())
+			Eventually(func() bool {
+				pr := getPipelineRun("test-pipeline-3", UserNamespace)
+				return pr == nil
+			}, timeout, interval).WithTimeout(ensureTimeout).Should(BeTrue())
+		})
 	})
 
 	Context("Test build nudges component", func() {
