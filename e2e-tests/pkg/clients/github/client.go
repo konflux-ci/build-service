@@ -2,9 +2,11 @@ package github
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/gofri/go-github-ratelimit/v2/github_ratelimit"
+	"github.com/gofri/go-github-ratelimit/v2/github_ratelimit/github_secondary_ratelimit"
 	"github.com/google/go-github/v66/github"
 	"github.com/konflux-ci/build-service/e2e-tests/pkg/utils"
 	"golang.org/x/oauth2"
@@ -23,17 +25,11 @@ func NewGithubClient(token, organization string) (*Github, error) {
 	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
 	tc := oauth2.NewClient(context.Background(), ts)
 	// https://docs.github.com/en/rest/guides/best-practices-for-integrators?apiVersion=2022-11-28#dealing-with-secondary-rate-limits
-	rateLimiter, err := github_ratelimit.NewRateLimitWaiterClient(tc.Transport, github_ratelimit.WithSingleSleepLimit(time.Minute, nil))
-	if err != nil {
-		return &Github{}, err
-	}
+	rateLimiter := github_ratelimit.New(tc.Transport, github_secondary_ratelimit.WithSingleSleepLimit(time.Minute, nil))
 
-	// Wrap with retry transport so replay-safe API calls automatically retry on 5xx.
-	// Non-idempotent mutations (creating repos, PRs, comments, ...) are not retried
-	// unless the caller opts in with utils.AllowMutationRetries.
-	rateLimiter.Transport = utils.NewRetryTransport(rateLimiter.Transport)
+	httpClient := &http.Client{Transport: utils.NewRetryTransport(rateLimiter)}
 
-	client := github.NewClient(rateLimiter)
+	client := github.NewClient(httpClient)
 	githubClient := &Github{
 		client:       client,
 		organization: organization,
